@@ -1,0 +1,10 @@
+# The plugin's Host row. It registers the language gate prompt, the
+# prepare_language tool, and the pre-execute guard. There is no browser half.
+#
+# envDir is the one fixed folder that owns every runtime this plugin downloads.
+# It is read when the plugin activates, so changing it starts a fresh choice.
+- insert:
+    - id: language-gate
+      name: dsh-language-gate
+      config:
+        envDir: 'E:/安卓/environment/language-runtimes'

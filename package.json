@@ -1,0 +1,43 @@
+{
+  "name": "dsh-language-gate",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Asks which programming language to use before program code is written, then downloads and manages that runtime in one fixed environment folder.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "language",
+    "runtime",
+    "environment",
+    "programming"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/catalog.test.mjs test/policy.test.mjs test/http.test.mjs test/archive.test.mjs test/providers.test.mjs test/state.test.mjs test/installer.test.mjs test/plugin.test.mjs",
+    "test:network": "node --test test/network.test.mjs"
+  }
+}

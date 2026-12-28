@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Language gate",
+    "description": "Before program code is written, makes the user choose a programming language and downloads that runtime into one fixed environment folder. The model is told to call prepare_language before writing source or project files or running language/build commands; that tool shows Python, Node.js, Java, Go, and .NET choices, verifies and installs the selected runtime, and returns its absolute executables, PATH entries, and environment variables. If the model skips that step, a write or language/build command triggers the same language question. Automatic downloads currently support Windows x64. Delegated subagents inherit the lead session's choice and never ask again. Set the fixed folder with the plugin's envDir config; see the README for sources and limitations."
+  }
+}
