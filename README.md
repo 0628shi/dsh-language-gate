@@ -9,9 +9,9 @@ GitHub 仓库：<https://github.com/0628shi/dsh-language-gate>
 它由四部分组成：
 
 1. **提示词规则**：要求模型在写源码、改项目文件、运行语言或构建命令前调用 `prepare_language`；即使用户在请求里已经提到语言，也要让用户确认或更换。
-2. **`prepare_language` 工具**：用中文询问用户，显示 Python、Node.js、Java、Go、.NET（C#）选项；下载、校验并解压所选运行时到固定目录，返回可执行文件、PATH 和环境变量。
+2. **`prepare_language` 工具**：用中文询问用户，显示 Python、Node.js、Java、Go、.NET（C#）内置选项，以及用户自己新增的自定义语言；内置运行时会下载、校验并解压到固定目录，然后返回可执行文件、PATH 和环境变量。
 3. **写代码前的自动门禁**：如果模型没有调用工具就尝试写源码或运行语言/构建命令，`tools/pre-execute` 会直接弹出同一个语言选择。安装完成后本次调用被拦截并附上运行时路径，模型随后使用受管运行时重试。
-4. **独立的环境查看入口**：会话标题栏右侧有一个独立的图标按钮（提示文字和无障碍名称都是“查看语言环境”），点击后在主区域只读查看固定目录、已安装的全部运行时版本、运行时路径和可执行文件；页面上没有删除、下载或修改环境的操作。左侧主导航另有一个全局“语言环境”入口（如未固定，可在“更多”菜单中找到），打开同一个页面。
+4. **独立的环境管理入口**：会话标题栏右侧有一个独立的图标按钮（提示文字和无障碍名称都是“查看语言环境”），点击后在主区域查看环境，并可以新增或移除自定义语言；内置运行时不提供删除按钮。左侧主导航另有一个全局“语言环境”入口（如未固定，可在“更多”菜单中找到），打开同一个页面。
 
 插件同时包含 Host 和 Web Client 两部分。侧边栏页面文字会跟随 DSH 的语言设置（中文 / English）；语言选择问题固定用中文显示。
 
@@ -35,9 +35,10 @@ D:/DSH_Tools/language-runtimes
   .downloads/                   临时下载
   .staging/                     临时解压
   .state/sessions/<hash>.json   每个会话的语言选择
+  .state/custom-languages.json  用户新增的自定义语言登记
 ```
 
-每个运行时目录里有 `.dsh-runtime.json`，记录语言、版本、官方来源、摘要和可执行文件。插件不会删除或覆盖已经安装的其他版本；要更换固定目录，修改安装行的 `envDir` 后重新启用插件即可。`envDir` 必须是绝对路径，不能是磁盘根目录。
+每个内置运行时目录里有 `.dsh-runtime.json`，记录语言、版本、官方来源、摘要和可执行文件。自定义语言只把可执行文件路径登记在 `.state/custom-languages.json` 中，不要求把运行时文件搬进固定目录，插件也不会删除或修改这些文件。插件不会删除或覆盖已经安装的其他版本；要更换固定目录，修改安装行的 `envDir` 后重新启用插件即可。`envDir` 必须是绝对路径，不能是磁盘根目录。
 
 ## 使用方式
 
@@ -73,24 +74,44 @@ D:/DSH_Tools/language-runtimes
 
 之后模型应使用这些绝对可执行文件、把 `pathEntries` 按顺序加到 PATH 前面，并设置 `env` 中的变量。包缓存也尽量放在固定目录里：Python 使用 `PYTHONUSERBASE` 和 `python -m pip`；Node.js 用 `NPM_CONFIG_PREFIX` / `NPM_CONFIG_CACHE`；Go 用 `GOPATH` / `GOMODCACHE` / `GOCACHE`；.NET 用 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`。Java 返回 `JAVA_HOME`。
 
-如果用户想更换语言，对模型说“换成 …”或“换一种语言”，模型会以 `prepare_language {"change": true}` 再次询问。已经下载的旧运行时保留在固定目录中。
+如果用户想更换语言，对模型说“换成 …”或“换一种语言”，模型会以 `prepare_language {"change": true}` 再次询问。已经下载的旧运行时保留在固定目录中；新增的自定义语言也会出现在再次弹出的选择里。
 
-## 查看语言环境（独立入口）
+## 查看和管理语言环境（独立入口）
 
-有两种方式打开只读的环境页面：
+有两种方式打开环境页面：
 
 - 在任意会话的标题栏右侧点击独立的 **查看语言环境** 图标按钮（English UI 中为 **View environments**，位于会话工具区）——这是始终可见的独立按钮。
 - 在 DSH 左侧主导航点击 **“语言环境”** 全局入口（English UI 中为 **Environments**，与 Plugins / Automation tasks 同组）。如果它尚未固定，会出现在“更多”菜单中，可从那里的固定按钮把它移到导航栏。
 
-主区域会打开只读的环境页面：
+主区域会打开环境页面：
 
 - 顶部显示固定环境目录 `D:/DSH_Tools/language-runtimes`；目录尚未创建时会明确提示。
 - 列出每个通过校验的已安装运行时：语言、版本、“已就绪”状态、运行时目录、可执行文件名称和安装日期。同一种语言的多个版本会全部列出。
 - 还没有任何环境时显示空状态，并列出支持自动下载的五种语言。
+- 顶部的 **新增语言** 按钮会展开“新增自定义语言”表单：填写语言名称、可选版本、可执行文件后点击 **添加**，这个语言会立刻出现在页面列表和之后的语言选择中。详见下一节。
 - **刷新** 按钮重新读取环境；读取失败时显示错误和 **重试** 按钮，页面不会清空或修改已有安装。
-- 页面是只读的，不提供下载、删除或清理按钮。
+- 自定义语言卡片带有 **自定义** 标记和 **移除登记** 按钮，点击后要在卡片内再次确认；移除只删除登记记录，不删除任何文件。内置运行时没有删除按钮，页面也不提供删除或清理内置运行时的操作。
 
-页面通过同源的 `GET /api/language-gate/environments` 读取数据。这个 Host 路由要求已认证的 owner 请求，`Cache-Control: no-store`，只接受 `GET` 和 `HEAD`（其他方法返回 405），不会创建目录或修改运行时。浏览器半部注册在 `main`（key 为 `language-environments`）、`sidebar.panellist` 和 `conversation.session.header.utilities` 三个槽位中，不修改宿主页面或其他插件的 DOM。标题栏按钮通过 `ctx.layout.selectPanel('language-environments')` 打开同一页面。
+页面通过同源的 `/api/language-gate/environments` 与 Host 通信。整个路由要求已认证的 owner 请求，`Cache-Control: no-store`：
+
+- `GET` / `HEAD`：返回固定目录、内置与自定义环境清单。
+- `POST`：提交 `{ "displayName", "version"?, "executable" }` 登记一个自定义语言，成功返回 201；字段无效返回 400，名称与内置或已有自定义语言冲突返回 409。
+- `DELETE`：提交 `{ "id" }` 只移除对应的自定义语言登记，成功返回 200；未知 id 返回 404。内置语言和文件不会被删除。
+- 其他方法返回 405。读取清单不会创建目录；新增或移除自定义语言只会写入 `<envDir>/.state/custom-languages.json`。
+
+浏览器半部注册在 `main`（key 为 `language-environments`）、`sidebar.panellist` 和 `conversation.session.header.utilities` 三个槽位中，不修改宿主页面或其他插件的 DOM。标题栏按钮通过 `ctx.layout.selectPanel('language-environments')` 打开同一页面。
+
+## 自定义语言（用户可以自己新增）
+
+在环境页面点击 **新增语言**：
+
+1. **语言名称**（必填）：例如 `Rust`、`Ruby`、`C/C++` 等；名称会被规范化为单个空格分隔，最长 60 个字符。不能与内置语言（包括 `Go`、`JavaScript`、`.NET`、`C#` 等别名）或已有自定义语言重名，也不能使用已有自定义语言的 id。
+2. **版本**（可选）：例如 `1.80.0`；留空时显示为“自定义版本”。
+3. **可执行文件**（必填）：可以直接填写 PATH 中的命令名（例如 `rustc`），也可以填写可执行文件的绝对路径（可以带引号）。插件只检查该文件是否存在，不会运行它，也不会执行 shell。相对路径和目录都会被拒绝。
+
+点击 **添加** 后，Host 会把这条登记写入 `<envDir>/.state/custom-languages.json`，名称和可执行文件路径会被持久化；随后 `prepare_language` 的中文选择会多出这个自定义选项（例如 `Rust`），选中后返回它的绝对可执行文件路径、PATH 目录和 `custom: true`。同一个会话之后继续使用该可执行文件；不再需要时可以在环境页面 **移除登记** 并确认。
+
+自定义语言不是下载配方：插件不会下载、校验、更新或卸载这个运行时，只需要它的可执行文件继续存在。删除登记不会删除可执行文件或目录。之后如果再次运行门禁且当前会话还没有其它可用选择，会重新用中文询问。登记信息损坏（不是合法 JSON）时，查询和新增都会返回明确错误，不会悄悄覆盖原文件。
 
 ## 自动门禁与子代理
 
@@ -137,8 +158,9 @@ D:/DSH_Tools/language-runtimes
 
 - 联网仅用于读取官方版本元数据和下载所选运行时，以及用户调用语言工具（如 pip/npm）时的正常联网。
 - 插件不发送遥测。会话选择状态只保存在本地固定目录中。
+- 自定义语言登记在本地 `<envDir>/.state/custom-languages.json`，其中只有名称、版本、可执行文件路径和添加时间；鉴权的 `POST` / `DELETE` 环境路由会修改这份登记，但不会修改或删除可执行文件，也不会触碰内置运行时。插件不运行自定义可执行文件。
 - 下载器在本机运行，使用系统 `tar.exe` 解压已校验的官方 ZIP；它会把运行时文件写入固定环境目录。这是插件被安装后的预期行为。
-- 禁用它后，提示词规则、`prepare_language` 工具、自动门禁、侧边栏“语言环境”入口和只读页面都会移除；已下载的运行时与选择状态仍留在固定目录。
+- 禁用它后，提示词规则、`prepare_language` 工具、自动门禁、标题栏按钮、侧边栏“语言环境”入口和环境页面都会移除；已下载的运行时、自定义语言登记与选择状态仍留在固定目录。
 
 ## 测试
 
@@ -150,24 +172,25 @@ npm.cmd run test:network   # 真正联网下载并执行各运行时（较大，
 
 在 Windows PowerShell 里若 `npm` 被脚本执行策略拦截，使用 `npm.cmd`（上面的写法）；其它终端可用 `npm`。`npm.cmd run test:network` 可用环境变量 `DSH_LANGUAGE_NETWORK_LANGS=node,python` 限定语言。网络测试会创建临时环境目录并在结束后清理，不会写入上面配置的固定环境目录。
 
-离线测试覆盖语言答案归一化、中文问题文本、写源码/只读命令的分类、HTTP 流式下载与摘要拒绝、ZIP 解压与根目录定位、五种语言元数据解析、会话状态与父会话继承、安装器校验与复用、环境清单与只读 HTTP 路由，以及用假的 DSH 上下文验证工具注册、提问、安装结果、门禁行为，以及浏览器半部的样式、字典、侧边栏注册、标题栏按钮和主页面初始渲染。
+离线测试覆盖语言答案归一化、中文问题文本、写源码/只读命令的分类、HTTP 流式下载与摘要拒绝、ZIP 解压与根目录定位、五种语言元数据解析、会话状态与父会话继承、安装器校验与复用、环境清单与 HTTP 路由、自定义语言的 PATH/绝对路径解析、校验、持久化、选择、移除登记与损坏状态处理，以及用假的 DSH 上下文验证工具注册、提问、安装结果、门禁行为，以及浏览器半部的样式、字典、标题栏按钮、侧边栏注册和主页面初始渲染。
 
 ### 本次交付的验证记录（2026-12-28，Windows x64，DSH 0.3.0-rc.5）
 
-- 离线测试：62 项通过，0 失败（包含新增的环境清单与浏览器半部测试）。
+- 离线测试：72 项通过，0 失败（包含新增的自定义语言、环境路由与浏览器半部测试）。
 - 真实联网测试：Node.js 26.15.1、Python 3.15.3、Java 25.0.5.1、Go 1.27.5、.NET SDK 10.0.405 均成功下载、校验、解压到临时环境目录，并执行了各自的版本命令（`node --version` / `npm --version`、`python --version` / `pip --version`、`java -version` / `javac -version`、`go version`、`dotnet --version`）。再次调用安装器时均复用了已安装版本。
 - 本机安装：已通过 DSH 插件管理器装入 `desktop` profile，安装返回 `application: applied`；`include:language-gate` 行的 fiber 为 `active`，`prepare_language` 出现在当前工具表中，提示词段也已生效。插件包以目录链接方式装入，后续编辑该目录会在重新启用时生效。
 - 真实会话门禁：开发本插件期间，写源码文件时弹出了中文语言选择；用户选择 Go 后，插件把 Go 1.27.5 下载并校验到固定目录 `D:\DSH_Tools\language-runtimes\go\1.27.5`，该会话之后的代码文件修改被放行，环境清单读取也能看到这个运行时。
 - 浏览器半部：DSH 客户端热重载后，`sidebar.panellist` 中出现 `language-gate` 的 `language-environments` 入口，`main` 中出现同 key 的页面，`conversation.session.header.utilities` 中出现 `language-gate.environments`，三者均为 active；真实 DSH 窗口截图中，会话标题栏右侧已经能看到独立的立方体图标按钮。
-- 尚未自动点击该按钮（避免打断用户正在使用的窗口），因此只读页面的真实点击、认证 fetch 和视觉布局还需要在页面上点开确认；插件管理页面的显示效果也未做真实点击检查。
+- 尚未自动点击该按钮（避免打断用户正在使用的窗口），因此环境页面的真实点击、认证 fetch 和视觉布局还需要在页面上点开确认；插件管理页面的显示效果也未做真实点击检查。
 
 ## 开发与文件
 
 ```text
 package.json / cordis.patch.yml   包清单和 DSH 插件行
 lib/index.js                      插件激活、提示词、工具、pre-execute 门禁、环境清单路由注册
-lib/client.js                     浏览器半部：标题栏独立按钮、侧边栏入口与只读主页面
-lib/environments.js               环境清单读取与认证的只读 HTTP 资源
+lib/client.js                     浏览器半部：标题栏独立按钮、侧边栏入口、环境页面与新增/移除表单
+lib/environments.js               环境清单读取与登记/移除的认证 HTTP 资源
+lib/custom.js                     自定义语言登记、可执行文件解析与自定义选择
 lib/catalog.js                    语言选项与答案归一化
 lib/providers.js                  五种语言的官方下载源
 lib/http.js                       HTTPS 请求、流式下载、摘要校验
@@ -188,4 +211,4 @@ test/                             离线测试与网络测试
 
 ## English summary
 
-`dsh-language-gate` is a DSH plugin with Host and Web Client halves. Before code is written, it asks the user in Chinese to choose a language and installs that runtime in one fixed environment directory. It adds the `prepare_language` tool, a system-prompt rule, and a `tools/pre-execute` backstop for source-file writes and language/build shell commands. A separate global sidebar entry, “Environments” (“语言环境”), opens a read-only main panel showing the fixed folder and every installed runtime, fed by an authenticated same-origin GET route. Automatic downloads support **Windows x64** for Python 3.15.3, latest Node.js LTS, Microsoft Build of OpenJDK 25 LTS, latest stable Go, and latest .NET LTS SDK. Downloads are HTTPS-only and checksum-verified. Delegated subagents inherit the lead session's choice and never ask the user. Configure the folder with the plugin row's `envDir`; this installation uses `D:/DSH_Tools/language-runtimes`. See the Chinese sections above for sources, layout, limitations, and tests.
+`dsh-language-gate` is a DSH plugin with Host and Web Client halves. Before code is written, it asks the user in Chinese to choose a language and installs that runtime in one fixed environment directory. It adds the `prepare_language` tool, a system-prompt rule, and a `tools/pre-execute` backstop for source-file writes and language/build shell commands. A separate icon button in the session header and a global “Environments” (“语言环境”) sidebar entry open a management panel fed by an authenticated same-origin route. Users can add custom languages there by entering a display name, an optional version, and an executable name on PATH or an absolute executable path; these entries appear in the picker and are selected without any download. Custom entries can also be removed from the panel (only the registration is removed; no files are deleted). Built-in runtime downloads support **Windows x64** for Python 3.15.3, latest Node.js LTS, Microsoft Build of OpenJDK 25 LTS, latest stable Go, and latest .NET LTS SDK. Downloads are HTTPS-only and checksum-verified. Delegated subagents inherit the lead session's choice and never ask the user. Configure the folder with the plugin row's `envDir`; this installation uses `D:/DSH_Tools/language-runtimes`. See the Chinese sections above for sources, layout, limitations, and tests.

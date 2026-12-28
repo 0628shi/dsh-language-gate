@@ -110,6 +110,9 @@ test('browser module registers the sidebar entry and the Environments main panel
   assert.equal(dictionaries[0].dicts.zh['page.title'], '语言环境')
   assert.equal(dictionaries[0].dicts.en['page.title'], 'Environments')
   assert.equal(dictionaries[0].dicts.zh['list.empty.title'], '还没有安装语言环境')
+  assert.equal(dictionaries[0].dicts.zh['action.add'], '新增语言')
+  assert.equal(dictionaries[0].dicts.zh['form.title'], '新增自定义语言')
+  assert.equal(dictionaries[0].dicts.en['form.title'], 'Add a custom language')
 
   const main = registrations.find((entry) => entry.meta.name === 'main')
   const sidebar = registrations.find((entry) => entry.meta.name === 'sidebar.panellist')
@@ -178,12 +181,13 @@ test('page renders a Chinese loading state before the first inventory response',
     const zh = {
       'page.aria': '语言环境',
       'page.title': '语言环境',
-      'page.subtitle': '查看插件管理的编程语言运行时。',
+      'page.subtitle': '查看和管理语言运行时，也可以新增自己已经安装的语言。',
+      'action.add': '新增语言',
       'action.refreshing': '刷新中…',
       'list.title': '已安装的环境',
       'list.loading': '正在读取环境…',
       'list.count': '共 {count} 个',
-      'footer.note': '此页面只读，不会修改或删除任何环境。',
+      'footer.note': '内置运行时由插件管理；自定义语言只登记可执行文件，不会自动下载、更新或删除。',
     }
     return (zh[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`))
   }
@@ -195,7 +199,33 @@ test('page renders a Chinese loading state before the first inventory response',
   assert.match(text, /语言环境/)
   assert.match(text, /正在读取环境…/)
   assert.match(text, /刷新中…/)
+  assert.match(text, /新增语言/)
   const buttons = findNodes(tree, (node) => node.type === 'button')
-  assert.equal(buttons.length, 1)
-  assert.equal(buttons[0].props.disabled, true)
+  assert.equal(buttons.length, 2)
+  assert.equal(buttons[0].props.children, '新增语言')
+  assert.equal(buttons[0].props.disabled, false)
+  assert.equal(buttons[1].props.disabled, true)
+  assert.equal(buttons[1].props.children, '刷新中…')
+})
+
+test('every literal translation key used by the browser module exists in both dictionaries', () => {
+  const source = readFileSync(clientPath, 'utf8')
+  const { module } = loadClient()
+  const { dictionaries } = activateClient(module)
+  const zh = dictionaries[0].dicts.zh
+  const en = dictionaries[0].dicts.en
+  const used = new Set([...source.matchAll(/\bt\('([^']+)'/g)].map((match) => match[1]))
+  assert.ok(used.size > 30)
+  for (const key of used) {
+    assert.equal(typeof zh[key], 'string', `missing zh key ${key}`)
+    assert.equal(typeof en[key], 'string', `missing en key ${key}`)
+  }
+  for (const code of [
+    'INVALID_NAME', 'INVALID_VERSION', 'INVALID_EXECUTABLE', 'EXECUTABLE_NOT_FOUND',
+    'BUILTIN_LANGUAGE', 'DUPLICATE_NAME', 'CUSTOM_LANGUAGE_NOT_FOUND', 'INVALID_INPUT',
+    'INVALID_JSON', 'INVALID_STATE', 'INTERNAL_ERROR', 'NETWORK',
+  ]) {
+    assert.equal(typeof zh[`error.${code}`], 'string', `missing zh error.${code}`)
+    assert.equal(typeof en[`error.${code}`], 'string', `missing en error.${code}`)
+  }
 })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
@@ -10,6 +10,7 @@ import {
   resolveEnvDir,
   validatePrepareArgs,
 } from '../lib/index.js'
+import { CustomLanguageStore } from '../lib/custom.js'
 import {
   createNodeFixture,
   makeTempDir,
@@ -232,10 +233,11 @@ test('prepare_language asks the user, returns the managed runtime, and reuses it
     assert.equal(first.language, 'node')
     assert.equal(first.displayName, 'Node.js')
     assert.equal(first.version, '26.15.1')
+    assert.equal(first.custom, false)
     assert.equal(first.envDir, envDir)
     assert.equal(first.runtimeDir, join(envDir, 'node', '26.15.1'))
     assert.deepEqual(Object.keys(first).sort(), [
-      'displayName', 'env', 'envDir', 'executables', 'instructions', 'language',
+      'custom', 'displayName', 'env', 'envDir', 'executables', 'instructions', 'language',
       'pathEntries', 'reused', 'runtimeDir', 'status', 'version',
     ].sort())
     assert.deepEqual(first.executables.map((entry) => entry.name), ['node', 'npm', 'npx'])
@@ -262,6 +264,104 @@ test('prepare_language asks the user, returns the managed runtime, and reuses it
     assert.equal(fake.questions.length, 2)
     assert.equal(changed.language, 'node')
     assert.ok(existsSync(join(first.runtimeDir, fixture.archiveName)) === false)
+  })
+})
+
+test('user-added custom languages appear in the picker and are selected without downloading', async () => {
+  await withNodeFixture(async ({ base, envDir, fetchImpl }) => {
+    const toolsDir = join(base, 'tools')
+    mkdirSync(toolsDir, { recursive: true })
+    const rustc = join(toolsDir, 'rustc.exe')
+    writeFileSync(rustc, 'fake executable')
+    const customStore = new CustomLanguageStore(envDir, {
+      env: {},
+      platform: 'win32',
+      now: () => new Date('2026-12-28T05:30:00.000Z'),
+    })
+    const rust = customStore.add({ displayName: 'Rust', version: '1.80.0', executable: rustc })
+
+    const fake = fakeContext()
+    apply(fake.ctx, { envDir })
+    const agent = plainAgent('session-custom')
+    const signal = new AbortController().signal
+    const tool = fake.tools[0]
+    const exec = { agent, signal, callId: 'call-custom' }
+    fake.answerer.value = answerWith('Rust')
+
+    const result = await tool.execute({}, exec)
+    assert.equal(result.custom, true)
+    assert.equal(result.language, rust.id)
+    assert.equal(result.displayName, 'Rust')
+    assert.equal(result.version, '1.80.0')
+    assert.equal(result.runtimeDir, toolsDir)
+    assert.equal(result.reused, true)
+    assert.deepEqual(result.executables, [{ name: 'rustc', path: rustc }])
+    assert.deepEqual(result.pathEntries, [toolsDir])
+    assert.deepEqual(result.env, [])
+    assert.match(result.instructions, /custom environment/)
+    assert.match(result.instructions, /did not download/)
+    assert.equal(fake.questions.length, 1)
+    assert.equal(fake.questions[0].questions[0].options.length, 6)
+    assert.equal(fake.questions[0].questions[0].options[5].label, 'Rust')
+    assert.equal(fetchImpl.calls.length, 0)
+
+    const second = await tool.execute({}, exec)
+    assert.equal(second.reused, true)
+    assert.equal(second.custom, true)
+    assert.equal(fake.questions.length, 1)
+    const gateResult = await fake.gate({
+      name: 'write', arguments: { file_path: 'src/main.rs', content: 'fn main() {}' }, agent, signal,
+    })
+    assert.equal(gateResult.result.kind, 'allow')
+    assert.equal(gateResult.nextCalled, true)
+
+    customStore.remove(rust.id)
+    assert.equal(existsSync(rustc), true)
+    fake.answerer.value = answerWith(undefined)
+    const afterRemove = await fake.gate({
+      name: 'write', arguments: { file_path: 'src/main.rs', content: 'fn main() {}' }, agent, signal,
+    })
+    assert.equal(afterRemove.result.kind, 'deny')
+    assert.equal(fake.questions.length, 2)
+    assert.match(afterRemove.result.reason, /skipped the language selection/)
+  })
+})
+
+test('the pre-execute gate can ask for and then use a custom language', async () => {
+  await withNodeFixture(async ({ base, envDir, fetchImpl }) => {
+    const toolsDir = join(base, 'tools')
+    mkdirSync(toolsDir, { recursive: true })
+    const rustc = join(toolsDir, 'rustc.exe')
+    writeFileSync(rustc, 'fake executable')
+    const customStore = new CustomLanguageStore(envDir, { env: {}, platform: 'win32' })
+    customStore.add({ displayName: 'Rust', version: '1.80.0', executable: rustc })
+
+    const fake = fakeContext()
+    apply(fake.ctx, { envDir })
+    const agent = plainAgent('session-custom-gate')
+    const signal = new AbortController().signal
+    fake.answerer.value = answerWith('Rust')
+    const exec = {
+      name: 'write',
+      arguments: { file_path: 'src/main.rs', content: 'fn main() {}' },
+      agent,
+      signal,
+    }
+
+    const first = await fake.gate(exec)
+    assert.equal(first.result.kind, 'deny')
+    assert.equal(first.nextCalled, false)
+    assert.match(first.result.reason, /is registered as a custom environment/)
+    assert.match(first.result.reason, new RegExp(rustc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.match(first.result.reason, /Do not ask the user again/)
+    assert.equal(fake.questions.length, 1)
+    assert.equal(fake.questions[0].questions[0].options.length, 6)
+
+    const retry = await fake.gate(exec)
+    assert.equal(retry.result.kind, 'allow')
+    assert.equal(retry.nextCalled, true)
+    assert.equal(fake.questions.length, 1)
+    assert.equal(fetchImpl.calls.length, 0)
   })
 })
 

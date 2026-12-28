@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   ENVIRONMENTS_ROUTE_PATH,
@@ -86,11 +86,74 @@ test('the HTTP resource returns authenticated GET/HEAD JSON and rejects other me
     assert.equal(head.body, null)
     assert.equal(head.headers.get('content-type'), 'application/json; charset=utf-8')
 
-    const post = await route.resource(new Request(`http://127.0.0.1${ENVIRONMENTS_ROUTE_PATH}`, { method: 'POST' }))
-    assert.equal(post.status, 405)
-    assert.equal(post.headers.get('allow'), 'GET, HEAD')
-    assert.deepEqual(await post.json(), { error: 'method_not_allowed' })
+    const patch = await route.resource(new Request(`http://127.0.0.1${ENVIRONMENTS_ROUTE_PATH}`, { method: 'PATCH' }))
+    assert.equal(patch.status, 405)
+    assert.equal(patch.headers.get('allow'), 'GET, HEAD, POST, DELETE')
+    assert.deepEqual(await patch.json(), { error: 'method_not_allowed' })
   } finally {
     removeTempDir(envDir)
+  }
+})
+
+test('POST adds a custom language to the inventory and DELETE removes only its registration', async () => {
+  const base = makeTempDir('dsh environments custom api-')
+  try {
+    const envDir = join(base, 'env')
+    const exeDir = join(base, 'tools')
+    mkdirSync(exeDir, { recursive: true })
+    const rustc = join(exeDir, 'rustc.exe')
+    writeFileSync(rustc, 'fake executable')
+    const route = createEnvironmentsRoute(envDir, { now: () => new Date('2026-12-28T05:00:00.000Z') })
+    const url = `http://127.0.0.1${ENVIRONMENTS_ROUTE_PATH}`
+    const send = (method, body) => route.resource(new Request(url, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    }))
+
+    const missing = await send('POST', { displayName: 'Rust' })
+    assert.equal(missing.status, 400)
+    assert.equal((await missing.json()).error, 'INVALID_EXECUTABLE')
+
+    const malformed = await send('POST', '{not json')
+    assert.equal(malformed.status, 400)
+    assert.equal((await malformed.json()).error, 'INVALID_JSON')
+
+    const created = await send('POST', { displayName: ' Rust ', version: '1.80.0', executable: rustc })
+    assert.equal(created.status, 201)
+    assert.deepEqual(await created.json(), { ok: true, id: 'custom-rust' })
+
+    const duplicate = await send('POST', { displayName: 'rust', executable: rustc })
+    assert.equal(duplicate.status, 409)
+    assert.equal((await duplicate.json()).error, 'DUPLICATE_NAME')
+
+    const builtin = await send('POST', { displayName: 'Go', executable: rustc })
+    assert.equal(builtin.status, 409)
+    assert.equal((await builtin.json()).error, 'BUILTIN_LANGUAGE')
+
+    const recorded = await (await route.resource(new Request(url))).json()
+    assert.equal(recorded.environments.length, 1)
+    const entry = recorded.environments[0]
+    assert.equal(entry.custom, true)
+    assert.equal(entry.language, 'custom-rust')
+    assert.equal(entry.displayName, 'Rust')
+    assert.equal(entry.version, '1.80.0')
+    assert.equal(entry.runtimeDir, exeDir)
+    assert.deepEqual(entry.executables, [{ name: 'rustc', path: rustc }])
+    assert.equal(recorded.supported.length, 5)
+
+    const unknown = await send('DELETE', { id: 'custom-missing' })
+    assert.equal(unknown.status, 404)
+    assert.equal((await unknown.json()).error, 'CUSTOM_LANGUAGE_NOT_FOUND')
+
+    const removed = await send('DELETE', { id: 'custom-rust' })
+    assert.equal(removed.status, 200)
+    assert.deepEqual(await removed.json(), { ok: true })
+    const after = await (await route.resource(new Request(url))).json()
+    assert.deepEqual(after.environments, [])
+    assert.equal(existsSync(rustc), true)
+    assert.equal(existsSync(dirname(rustc)), true)
+  } finally {
+    removeTempDir(base)
   }
 })
