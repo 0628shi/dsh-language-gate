@@ -56,5 +56,6 @@ test('question is single-select and exposes one option per supported language', 
   assert.equal(question.multiSelect, false)
   assert.equal(question.options.length, 5)
   assert.deepEqual(question.options.map((option) => option.label), LANGUAGES.map((language) => language.optionLabel))
-  assert.match(question.detail, /fixed environment folder/)
+  assert.match(question.detail, /固定环境文件夹/)
+  assert.match(question.question, /哪种编程语言/)
 })

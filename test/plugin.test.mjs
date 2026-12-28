@@ -42,6 +42,7 @@ function fakeContext(api) {
   const tools = []
   const listeners = []
   const questions = []
+  const routes = []
   const answerer = { value: answerWith('Node.js (JavaScript / TypeScript)') }
   const agents = new Map()
   const ctx = {
@@ -71,6 +72,23 @@ function fakeContext(api) {
       if (name === 'agents') return { get: (id) => agents.get(id) }
       return undefined
     },
+    inject(names, callback) {
+      if (!names.includes('webServer')) return
+      callback({
+        webServer: {
+          register(route) {
+            routes.push(route)
+            return () => {}
+          },
+        },
+        effect(fn) {
+          const cleanup = fn()
+          return () => {
+            if (typeof cleanup === 'function') cleanup()
+          }
+        },
+      })
+    },
   }
   function gate(exec) {
     assert.equal(listeners.length, 1, 'the plugin must register exactly one pre-execute listener')
@@ -80,7 +98,7 @@ function fakeContext(api) {
       return { kind: 'allow' }
     }).then((result) => ({ result, nextCalled }))
   }
-  return { ctx, sections, tools, questions, agents, answerer, gate }
+  return { ctx, sections, tools, questions, agents, answerer, gate, routes }
 }
 
 function plainAgent(id) {
@@ -150,6 +168,10 @@ test('apply registers the prompt, prepare_language, and one pre-execute gate', a
     assert.match(tool.description, /Ask the user which programming language/)
     assert.equal(typeof tool.execute, 'function')
     assert.equal(typeof tool.output.render, 'function')
+    assert.equal(fake.routes.length, 1)
+    assert.equal(fake.routes[0].kind, 'exact')
+    assert.equal(fake.routes[0].path, '/api/language-gate/environments')
+    assert.equal(fake.routes[0].auth, 'required')
     assert.equal(fetchImpl.calls.length, 0, 'activation itself must not download or ask anything')
   })
 })
