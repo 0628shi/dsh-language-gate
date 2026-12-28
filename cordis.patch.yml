@@ -7,4 +7,4 @@
     - id: language-gate
       name: dsh-language-gate
       config:
-        envDir: 'E:/安卓/environment/language-runtimes'
+        envDir: 'D:/DSH_Tools/language-runtimes'

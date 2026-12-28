@@ -2,6 +2,8 @@
 
 GitHub 仓库：<https://github.com/0628shi/dsh-language-gate>
 
+本机工作区目录：`D:/DSH_Tools/dsh-language-gate`
+
 一个 DeepSeek Harness 插件：**在开始写程序之前，先让用户选择编程语言；然后把所选语言的运行时下载并保存到一个固定的环境文件夹。**
 
 它由三部分组成：
@@ -17,7 +19,7 @@ GitHub 仓库：<https://github.com/0628shi/dsh-language-gate>
 本机安装的 `cordis.patch.yml` 把 `envDir` 设为：
 
 ```text
-E:/安卓/environment/language-runtimes
+D:/DSH_Tools/language-runtimes
 ```
 
 它只在这里配置一次，之后不随会话或工作目录变化。所有运行时、缓存和会话选择状态都保存在这个目录下：
@@ -108,7 +110,7 @@ E:/安卓/environment/language-runtimes
     - id: language-gate
       name: dsh-language-gate
       config:
-        envDir: 'E:/安卓/environment/language-runtimes'
+        envDir: 'D:/DSH_Tools/language-runtimes'
 ```
 
 `envDir` 只在这个插件行的 `config` 中读取。未配置时回退到 `DSH_LANGUAGE_ENV_DIR`，再回退到 `<DSH_HOME>/language-environments`。修改后通过插件管理器重新启用该插件；已经写下的会话选择若其 `envDir` 与当前配置不一致，会被视为未选择并重新询问。
@@ -123,7 +125,7 @@ E:/安卓/environment/language-runtimes
 ## 测试
 
 ```powershell
-cd E:/安卓/dsh-language-gate
+cd D:/DSH_Tools/dsh-language-gate
 npm.cmd test               # 离线单元/集成测试（不需要联网）
 npm.cmd run test:network   # 真正联网下载并执行各运行时（较大，默认测试全部语言）
 ```
@@ -164,4 +166,4 @@ test/                             离线测试与网络测试
 
 ## English summary
 
-`dsh-language-gate` is a Host-only DSH plugin. Before code is written, it makes the user choose a language and installs that runtime in one fixed environment directory. It adds the `prepare_language` tool, a system-prompt rule, and a `tools/pre-execute` backstop for source-file writes and language/build shell commands. Automatic downloads support **Windows x64** for Python 3.15.3, latest Node.js LTS, Microsoft Build of OpenJDK 25 LTS, latest stable Go, and latest .NET LTS SDK. Downloads are HTTPS-only and checksum-verified. Delegated subagents inherit the lead session's choice and never ask the user. Configure the folder with the plugin row's `envDir`; this installation uses `E:/安卓/environment/language-runtimes`. See the Chinese sections above for sources, layout, limitations, and tests.
+`dsh-language-gate` is a Host-only DSH plugin. Before code is written, it makes the user choose a language and installs that runtime in one fixed environment directory. It adds the `prepare_language` tool, a system-prompt rule, and a `tools/pre-execute` backstop for source-file writes and language/build shell commands. Automatic downloads support **Windows x64** for Python 3.15.3, latest Node.js LTS, Microsoft Build of OpenJDK 25 LTS, latest stable Go, and latest .NET LTS SDK. Downloads are HTTPS-only and checksum-verified. Delegated subagents inherit the lead session's choice and never ask the user. Configure the folder with the plugin row's `envDir`; this installation uses `D:/DSH_Tools/language-runtimes`. See the Chinese sections above for sources, layout, limitations, and tests.
