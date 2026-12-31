@@ -166,7 +166,7 @@ test('the picker appends custom languages and resolves their names and ids', () 
     assert.equal(question.options.length, 6)
     assert.deepEqual(question.options[5], {
       label: 'Rust',
-      description: '自定义环境，版本 1.80.0，可执行文件 rustc。优点：直接使用本机已有运行时，无需下载；缺点：由用户自行维护，插件不会下载、验证或更新它。',
+      description: '自定义环境，版本 1.80.0，可执行文件 rustc。优点：内存安全、性能接近 C/C++，编译器检查严格，适合系统编程和命令行工具；缺点：学习曲线较陡、编译时间偏长，GUI 和数据科学生态相对较小。',
     })
     assert.match(question.detail, /需要其它语言时/)
     assert.deepEqual(resolveLanguageAnswer({ selected: ['Rust'] }, store.list()), { kind: 'language', languageId: rust.id })
@@ -188,10 +188,12 @@ test('custom choices in the picker show pros and cons for their detected languag
     const localNode = store.add({ displayName: '本地 Node.js', version: '26.7.0', executable: makeFakeExecutable(tools, 'node.exe') })
     const localJava = store.add({ displayName: '本地 Java', version: '17.0.20.1', executable: makeFakeExecutable(tools, 'java.exe') })
     const localNet = store.add({ displayName: '本地 .NET 运行时', version: '6.0.36', executable: makeFakeExecutable(tools, 'dotnet.exe') })
+    const rust = store.add({ displayName: 'Rust', version: '1.93.0', executable: makeFakeExecutable(tools, 'cargo.exe') })
     const python = customLanguageOption(localPython)
     const node = customLanguageOption(localNode)
     const java = customLanguageOption(localJava)
     const dotnet = customLanguageOption(localNet)
+    const rustOption = customLanguageOption(rust)
     assert.match(python.description, /版本 3\.14\.7，可执行文件 python。优点：语法直观、生态广/)
     assert.match(python.description, /缺点：执行较慢/)
     assert.match(node.description, /JavaScript\/TypeScript 全栈/)
@@ -200,6 +202,8 @@ test('custom choices in the picker show pros and cons for their detected languag
     assert.match(java.description, /缺点：语法较冗长/)
     assert.match(dotnet.description, /版本 6\.0\.36，可执行文件 dotnet。优点：直接复用本机 \.NET 运行时/)
     assert.match(dotnet.description, /缺点：本机未安装 SDK\/C# 编译器/)
+    assert.match(rustOption.description, /版本 1\.93\.0，可执行文件 cargo。优点：内存安全、性能接近 C\/C\+\+/)
+    assert.match(rustOption.description, /缺点：学习曲线较陡、编译时间偏长/)
     const customDefaultVersion = store.add({ displayName: 'Ruby', executable: makeFakeExecutable(tools, 'ruby.exe') })
     assert.match(customLanguageOption(customDefaultVersion).description, /自定义环境，版本 自定义版本，可执行文件 ruby。优点：直接使用本机已有运行时/)
   } finally {

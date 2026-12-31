@@ -28,7 +28,9 @@ test('detects the language family of local custom choices for their tradeoffs', 
   assert.equal(detectLanguageFamily('本地 Java', 'java'), 'java')
   assert.equal(detectLanguageFamily('本地 .NET 运行时', 'dotnet'), 'dotnet')
   assert.equal(detectLanguageFamily('Golang', 'go'), 'go')
-  assert.equal(detectLanguageFamily('Rust', 'rustc'), undefined)
+  assert.equal(detectLanguageFamily('Rust', 'cargo'), 'rust')
+  assert.equal(detectLanguageFamily('Rust', 'rustc'), 'rust')
+  assert.equal(detectLanguageFamily('Zig', 'zig'), undefined)
 })
 
 test('normalizes common aliases and labels', () => {
