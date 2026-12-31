@@ -54,7 +54,7 @@ D:/DSH_Tools/language-runtimes
 | **Go** | 最新稳定版 | 编译快、单文件部署、并发模型简单，适合服务和命令行工具 | 语言特性精简，GUI 和数据处理生态相对较弱 |
 | **.NET（C#）** | 最新 LTS SDK，支持 C# / F# / VB | 类型安全、性能好，工具链成熟，Windows 集成强 | 安装体积较大，跨平台和部分开源生态不如 JS/JVM |
 
-用户新增的自定义语言也会显示对应的优缺点：插件会从语言名称和可执行文件名识别 Python、Node.js、Java、Go、.NET 和 Rust；无法识别的语言显示通用的自定义环境说明。本机的 `.NET 运行时` 会特别注明它没有 SDK/C# 编译器。选项说明较长时，DSH 会先折叠为一行，点击选项说明旁的展开按钮即可看到完整优缺点。
+用户新增的自定义语言也会显示对应的优缺点：插件会从语言名称和可执行文件名识别 Python、Node.js、Java、Go、.NET、Rust 和 C++；无法识别的语言显示通用的自定义环境说明。本机的 `.NET 运行时` 会特别注明它没有 SDK/C# 编译器。选项说明较长时，DSH 会先折叠为一行，点击选项说明旁的展开按钮即可看到完整优缺点。
 
 选择后，插件下载对应运行时（已安装且校验一致时直接复用），并返回类似下面的结果：
 
@@ -78,7 +78,7 @@ D:/DSH_Tools/language-runtimes
 }
 ```
 
-之后模型应使用这些绝对可执行文件、把 `pathEntries` 按顺序加到 PATH 前面，并设置 `env` 中的变量。包缓存也尽量放在固定目录里：Python 使用 `PYTHONUSERBASE` 和 `python -m pip`；Node.js 用 `NPM_CONFIG_PREFIX` / `NPM_CONFIG_CACHE`；Go 用 `GOPATH` / `GOMODCACHE` / `GOCACHE`；.NET 用 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`。Java 返回 `JAVA_HOME`。
+之后模型应使用这些绝对可执行文件、把 `pathEntries` 按顺序加到 PATH 前面，并设置 `env` 中的变量。包缓存也尽量放在固定目录里：Python 使用 `PYTHONUSERBASE` 和 `python -m pip`；Node.js 用 `NPM_CONFIG_PREFIX` / `NPM_CONFIG_CACHE`；Go 用 `GOPATH` / `GOMODCACHE` / `GOCACHE`；.NET 用 `DOTNET_CLI_HOME` / `APPDATA` / `LOCALAPPDATA` / `NUGET_PACKAGES`。Java 返回 `JAVA_HOME`。
 
 如果用户想更换语言，对模型说“换成 …”或“换一种语言”，模型会以 `prepare_language {"change": true}` 再次询问。已经下载的旧运行时保留在固定目录中；新增的自定义语言也会出现在再次弹出的选择里。
 
@@ -182,7 +182,7 @@ npm.cmd run test:network   # 真正联网下载并执行各运行时（较大，
 
 ### 本次交付的验证记录（2026-12-28，Windows x64，DSH 0.3.0-rc.5）
 
-- 离线测试：74 项通过，0 失败（包含新增的优缺点说明、自定义语言、环境路由与浏览器半部测试）。
+- 离线测试：75 项通过，0 失败（包含新增的优缺点说明、自定义语言、.NET 隔离环境、环境路由与浏览器半部测试）。
 - 真实联网测试：Node.js 26.15.1、Python 3.15.3、Java 25.0.5.1、Go 1.27.5、.NET SDK 10.0.405 均成功下载、校验、解压到临时环境目录，并执行了各自的版本命令（`node --version` / `npm --version`、`python --version` / `pip --version`、`java -version` / `javac -version`、`go version`、`dotnet --version`）。再次调用安装器时均复用了已安装版本。
 - 本机安装：已通过 DSH 插件管理器装入 `desktop` profile，安装返回 `application: applied`；`include:language-gate` 行的 fiber 为 `active`，`prepare_language` 出现在当前工具表中，提示词段也已生效。插件包以目录链接方式装入，后续编辑该目录会在重新启用时生效。
 - 真实会话门禁：开发本插件期间，写源码文件时弹出了中文语言选择；用户选择 Go 后，插件把 Go 1.27.5 下载并校验到固定目录 `D:\DSH_Tools\language-runtimes\go\1.27.5`，该会话之后的代码文件修改被放行，环境清单读取也能看到这个运行时。

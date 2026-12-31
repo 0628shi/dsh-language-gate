@@ -30,6 +30,8 @@ test('detects the language family of local custom choices for their tradeoffs', 
   assert.equal(detectLanguageFamily('Golang', 'go'), 'go')
   assert.equal(detectLanguageFamily('Rust', 'cargo'), 'rust')
   assert.equal(detectLanguageFamily('Rust', 'rustc'), 'rust')
+  assert.equal(detectLanguageFamily('C++', 'g++'), 'cpp')
+  assert.equal(detectLanguageFamily('cpp', 'clang++'), 'cpp')
   assert.equal(detectLanguageFamily('Zig', 'zig'), undefined)
 })
 

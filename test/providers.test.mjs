@@ -29,6 +29,21 @@ test('all providers expose a primary executable, PATH entries, and environment h
   }
 })
 
+test('the .NET provider keeps its CLI and NuGet state inside the fixed environment folder', () => {
+  const envDir = 'C:\\fixed-env'
+  const runtimeDir = 'C:\\fixed-env\\dotnet\\10.0.405'
+  const values = Object.fromEntries(PROVIDERS.dotnet.environment.map((entry) => [
+    entry.name,
+    typeof entry.value === 'function' ? entry.value(runtimeDir, envDir) : entry.value,
+  ]))
+  assert.equal(values.DOTNET_ROOT, runtimeDir)
+  assert.equal(values.DOTNET_CLI_HOME, 'C:\\fixed-env\\dotnet\\home')
+  assert.equal(values.APPDATA, 'C:\\fixed-env\\dotnet\\home\\AppData\\Roaming')
+  assert.equal(values.LOCALAPPDATA, 'C:\\fixed-env\\dotnet\\home\\AppData\\Local')
+  assert.equal(values.NUGET_PACKAGES, 'C:\\fixed-env\\dotnet\\nuget-packages')
+  assert.equal(values.DOTNET_MULTILEVEL_LOOKUP, '0')
+})
+
 test('only Windows x64 is accepted by the automatic downloader', () => {
   assert.doesNotThrow(() => assertRuntimePlatform('win32', 'x64'))
   assert.throws(() => assertRuntimePlatform('linux', 'x64'), (error) => error.code === 'UNSUPPORTED_PLATFORM')
