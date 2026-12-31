@@ -166,13 +166,42 @@ test('the picker appends custom languages and resolves their names and ids', () 
     assert.equal(question.options.length, 6)
     assert.deepEqual(question.options[5], {
       label: 'Rust',
-      description: '自定义环境 · 版本 1.80.0 · 可执行文件 rustc',
+      description: '自定义环境，版本 1.80.0，可执行文件 rustc。优点：直接使用本机已有运行时，无需下载；缺点：由用户自行维护，插件不会下载、验证或更新它。',
     })
     assert.match(question.detail, /需要其它语言时/)
     assert.deepEqual(resolveLanguageAnswer({ selected: ['Rust'] }, store.list()), { kind: 'language', languageId: rust.id })
     assert.deepEqual(resolveLanguageAnswer({ selected: [], custom: 'rust' }, store.list()), { kind: 'language', languageId: rust.id })
     assert.deepEqual(resolveLanguageAnswer({ selected: [rust.id] }, store.list()), { kind: 'language', languageId: rust.id })
     assert.deepEqual(resolveLanguageAnswer({ selected: ['Rust'] }, []), { kind: 'unsupported', raw: 'Rust' })
+  } finally {
+    removeTempDir(base)
+  }
+})
+
+test('custom choices in the picker show pros and cons for their detected language family', () => {
+  const base = makeTempDir('dsh custom tradeoffs-')
+  try {
+    const envDir = join(base, 'env')
+    const tools = join(base, 'tools')
+    const store = new CustomLanguageStore(envDir, { env: {}, platform: 'win32' })
+    const localPython = store.add({ displayName: '本地 Python', version: '3.14.7', executable: makeFakeExecutable(tools, 'python.exe') })
+    const localNode = store.add({ displayName: '本地 Node.js', version: '26.7.0', executable: makeFakeExecutable(tools, 'node.exe') })
+    const localJava = store.add({ displayName: '本地 Java', version: '17.0.20.1', executable: makeFakeExecutable(tools, 'java.exe') })
+    const localNet = store.add({ displayName: '本地 .NET 运行时', version: '6.0.36', executable: makeFakeExecutable(tools, 'dotnet.exe') })
+    const python = customLanguageOption(localPython)
+    const node = customLanguageOption(localNode)
+    const java = customLanguageOption(localJava)
+    const dotnet = customLanguageOption(localNet)
+    assert.match(python.description, /版本 3\.14\.7，可执行文件 python。优点：语法直观、生态广/)
+    assert.match(python.description, /缺点：执行较慢/)
+    assert.match(node.description, /JavaScript\/TypeScript 全栈/)
+    assert.match(node.description, /缺点：CPU 密集任务较弱/)
+    assert.match(java.description, /跨平台、类型严谨/)
+    assert.match(java.description, /缺点：语法较冗长/)
+    assert.match(dotnet.description, /版本 6\.0\.36，可执行文件 dotnet。优点：直接复用本机 \.NET 运行时/)
+    assert.match(dotnet.description, /缺点：本机未安装 SDK\/C# 编译器/)
+    const customDefaultVersion = store.add({ displayName: 'Ruby', executable: makeFakeExecutable(tools, 'ruby.exe') })
+    assert.match(customLanguageOption(customDefaultVersion).description, /自定义环境，版本 自定义版本，可执行文件 ruby。优点：直接使用本机已有运行时/)
   } finally {
     removeTempDir(base)
   }

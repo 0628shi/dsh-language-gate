@@ -4,6 +4,7 @@ import {
   LANGUAGES,
   SUPPORTED_LANGUAGE_LIST,
   buildLanguageQuestion,
+  detectLanguageFamily,
   matchLanguage,
   resolveLanguageAnswer,
 } from '../lib/catalog.js'
@@ -13,9 +14,21 @@ test('offers exactly the five tested languages', () => {
   assert.match(SUPPORTED_LANGUAGE_LIST, /Python.*Node\.js.*Java.*Go.*\.NET/)
   for (const language of LANGUAGES) {
     assert.ok(language.optionDescription.length > 20)
+    assert.match(language.optionDescription, /优点：/)
+    assert.match(language.optionDescription, /缺点：/)
     assert.equal(matchLanguage(language.optionLabel), language.id)
     assert.equal(matchLanguage(language.displayName), language.id)
   }
+})
+
+test('detects the language family of local custom choices for their tradeoffs', () => {
+  assert.equal(detectLanguageFamily('本地 Python', 'python'), 'python')
+  assert.equal(detectLanguageFamily('本地 Node.js', 'node'), 'node')
+  assert.equal(detectLanguageFamily('JavaScript', 'node'), 'node')
+  assert.equal(detectLanguageFamily('本地 Java', 'java'), 'java')
+  assert.equal(detectLanguageFamily('本地 .NET 运行时', 'dotnet'), 'dotnet')
+  assert.equal(detectLanguageFamily('Golang', 'go'), 'go')
+  assert.equal(detectLanguageFamily('Rust', 'rustc'), undefined)
 })
 
 test('normalizes common aliases and labels', () => {
